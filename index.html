@@ -155,109 +155,92 @@
     <!-- JAVASCRIPT LOGIC -->
     <script>
         // ==========================================
-        // KONFIGURASI PENGEMBANG (UBAH DI SINI)
-        // ==========================================
+    // 1. FUNGSI UTILITY (JANGAN DIUBAH)
+    // ==========================================
+    function getQueryParam(param) {
+        const urlParams = new URLSearchParams(window.location.search);
+        return urlParams.get(param);
+    }
 
-        function getQueryParam(param) {
-            const urlParams = new URLSearchParams(window.location.search);
-            return urlParams.get(param);
-        }
-
-
-        const CONFIG = {
-            // URL Scheme aplikasi Anda (contoh: mydogapp://open atau zoomus://)
-            deepLink: "dogapp", 
-            
-            // Link ke App Store
-            iosStoreLink: "",
-            
-            // Link ke Play Store
-            androidStoreLink: "",
-            
-            // Waktu tunggu sebelum menampilkan tombol download (dalam milidetik)
-            timeoutDuration: 3000 
-        };
-
-        // ==========================================
-        // LOGIKA UTAMA
-        // ==========================================
+    // ==========================================
+    // 2. KONFIGURASI (SESUAIKAN DI SINI)
+    // ==========================================
+    const CONFIG = {
+        // PENTING: Pisahkan Scheme dan Host agar dinamis
+        scheme: "dogapp",   // Sesuai android:scheme di Manifest
+        host: "detail",     // Sesuai android:host di Manifest
         
-        const stateLoading = document.getElementById('state-loading');
-        const stateFallback = document.getElementById('state-fallback');
+        // Link Download (Opsional, isi jika sudah ada)
+        androidStoreLink: "https://play.google.com/store/apps/details?id=com.example.dogapp",
+        iosStoreLink: "https://apps.apple.com/",
+        
+        // Waktu tunggu (3 detik)
+        timeoutDuration: 3000 
+    };
 
-        // Fungsi untuk mendeteksi OS (Opsional, untuk analitik atau prioritas tombol)
-        function getMobileOperatingSystem() {
-            var userAgent = navigator.userAgent || navigator.vendor || window.opera;
-            if (/android/i.test(userAgent)) return "Android";
-            if (/iPad|iPhone|iPod/.test(userAgent) && !window.MSStream) return "iOS";
-            return "unknown";
+    // ==========================================
+    // 3. LOGIKA UTAMA
+    // ==========================================
+    const stateLoading = document.getElementById('state-loading');
+    const stateFallback = document.getElementById('state-fallback');
+
+    function showFallbackUI() {
+        stateLoading.style.display = 'none';
+        stateFallback.classList.remove('hidden');
+        document.title = "Download DoggyApp";
+    }
+
+    // Fungsi Pembantu untuk Merakit Link
+    function generateDeepLink() {
+        const dogId = getQueryParam('id'); // Ambil ?id=123 dari URL browser
+        
+        if (dogId) {
+            // HASIL: dogapp://detail/123
+            return `${CONFIG.scheme}://${CONFIG.host}/${dogId}`;
+        } else {
+            // HASIL: dogapp://homepage (jika tidak ada ID)
+            return `${CONFIG.scheme}://homepage`; 
         }
+    }
 
-        // Fungsi untuk menampilkan UI Fallback (Tombol Download)
-        function showFallbackUI() {
-            // Sembunyikan loading
-            stateLoading.style.display = 'none';
-            // Tampilkan tombol download dengan animasi
-            stateFallback.classList.remove('hidden');
-            
-            // Opsional: Ubah judul halaman/dokumen agar user sadar
-            document.title = "Download DoggyApp";
+    function tryOpenApp() {
+        const finalDeepLink = generateDeepLink();
+        
+        console.log("Mencoba membuka: " + finalDeepLink); // Untuk debugging
+
+        // 1. Coba buka Aplikasi
+        window.location.href = finalDeepLink;
+
+        // 2. Set Timer Fallback
+        setTimeout(function() {
+            showFallbackUI();
+        }, CONFIG.timeoutDuration);
+    }
+
+    function manualRetry() {
+        // Reset UI
+        stateFallback.classList.add('hidden');
+        stateLoading.style.display = 'flex';
+        
+        // Gunakan logic yang SAMA dengan tryOpenApp
+        setTimeout(() => {
+            tryOpenApp(); // Panggil fungsi utama lagi
+        }, 500);
+    }
+
+    // ==========================================
+    // 4. EKSEKUSI
+    // ==========================================
+    window.onload = function() {
+        // UNCOMMENT INI AGAR JALAN OTOMATIS
+        tryOpenApp();
+    };
+
+    document.addEventListener("visibilitychange", function() {
+        if (!document.hidden) {
+            // Opsional: Logika jika user kembali ke tab
         }
-
-        // Fungsi percobaan membuka aplikasi
-        function tryOpenApp() {
-            const dogId = getQueryParam('id'); // Ambil ID dari URL website
-            
-            let finalDeepLink;
-
-            // Jika ada ID (contoh: ?id=55), buat link: dogapp://detail/55
-            if (dogId) {
-                finalDeepLink = `${CONFIG.scheme}://${CONFIG.host}/${dogId}`;
-            } else {
-                // Jika tidak ada ID, buka halaman utama saja
-                finalDeepLink = `${CONFIG.scheme}://homepage`; 
-            }
-
-            // 1. Coba buka Aplikasi
-            window.location.href = finalDeepLink;
-
-            // 2. Fallback Timer
-            setTimeout(function() {
-                // Jika kode ini berjalan, berarti browser tidak pindah aplikasi
-                showFallbackUI();
-            }, CONFIG.timeoutDuration);
-        }
-
-        // Fungsi untuk tombol "Coba Buka Lagi"
-        function manualRetry() {
-            // Reset UI ke loading sebentar untuk feedback visual
-            stateFallback.classList.add('hidden');
-            stateLoading.style.display = 'flex';
-            
-            // Coba buka lagi dengan sedikit delay agar UI terasa responsif
-            setTimeout(() => {
-                window.location.href = CONFIG.deepLink;
-                
-                // Kembalikan ke UI fallback jika masih gagal (cepat)
-                setTimeout(() => {
-                    showFallbackUI();
-                }, 2000);
-            }, 500);
-        }
-
-        // Jalankan saat halaman dimuat
-        window.onload = function() {
-            // tryOpenApp();
-        };
-
-        // Tambahan: Handle Page Visibility (Jika user kembali dari App Store/Aplikasi)
-        document.addEventListener("visibilitychange", function() {
-            if (!document.hidden) {
-                // Jika user kembali ke tab ini, kita pastikan UI yang relevan tampil.
-                // Biasanya kita biarkan di state fallback agar mereka bisa download jika tadi gagal.
-                // Tidak perlu auto-redirect lagi agar tidak mengganggu (looping).
-            }
-        });
+    });
 
     </script>
 </body>
